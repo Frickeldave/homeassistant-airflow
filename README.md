@@ -59,9 +59,9 @@ The card supports three appearance modes:
 ## Installation
 
 ### Manual
-1. Copy `dist/homeassistant-airflow-card.js` to your Home Assistant `www` folder.
+1. Copy `dist/homeassistant-airflow.js` to your Home Assistant `www` folder.
 2. Add the resource in your Lovelace Dashboard resources:
-   - URL: `/local/homeassistant-airflow-card.js`
+   - URL: `/local/homeassistant-airflow.js`
    - Type: `Module`
 
 ## Development
