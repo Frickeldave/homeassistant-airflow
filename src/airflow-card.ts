@@ -233,8 +233,20 @@ export class AirflowCard extends LitElement {
     }
 
     private renderPortBox(x: number, y: number, label: string, entityId: string | undefined, color: string, cardBg: string, divider: string, textColor: string): SVGTemplateResult {
-        const state = entityId ? (this.hass.states[entityId]?.state ?? 'N/A') : '-';
+        let state = entityId ? (this.hass.states[entityId]?.state ?? 'N/A') : '-';
         const unit = entityId ? (this.hass.states[entityId]?.attributes.unit_of_measurement ?? '') : '';
+
+        // Round numeric values (e.g. temperatures) to the configured number of
+        // decimals (default: 2). Fixes #1: ventilation units like the Pluggit
+        // AP310 iFlow report unrounded temperature values.
+        if (entityId && state !== 'N/A') {
+            const parsed = parseFloat(state);
+            if (!isNaN(parsed)) {
+                const decimals = this.config.value_decimals ?? 2;
+                const factor = Math.pow(10, decimals);
+                state = String(Math.round(parsed * factor) / factor);
+            }
+        }
         const width = 90;
         const height = 55;
 

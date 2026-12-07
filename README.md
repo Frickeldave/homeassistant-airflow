@@ -49,6 +49,7 @@ The card can be fully configured via the Visual Editor.
 - **Fan Level Sensor:** Sensor for the current operational stage (e.g., 1, 2, 3). This sensor now also controls the animation if no RPM sensors are configured.
 - **Min/Max Level:** Define the range of your ventilation stages to scale the animation speed.
 - **Bypass Entity:** Binary sensor or sensor that indicates if the bypass is active.
+- **Value Decimals (`value_decimals`):** Number of decimal places used to round displayed numeric values such as temperatures (default: `2`). Set to `0` for integer display.
 - **Background Color Mode:** Select between "Automatic (Theme)", "Fixed Dark", and "Fixed Light".
 - **Color Mode (`color_mode`):** `static` (default) or `dynamic_temp`. In `dynamic_temp` mode, the base colors are continuously modulated by the air temperature (mixed with red for hot, blue for cold).
 - **Static Colors:** Custom hex-codes for Outdoor, Supply, Extract, and Exhaust paths.

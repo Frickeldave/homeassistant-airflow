@@ -49,6 +49,7 @@ Die Karte kann vollständig über den visuellen Editor konfiguriert werden.
 - **Lüfterstufe Sensor:** Sensor für die aktuelle Betriebsstufe (z. B. 1, 2, 3). Dieser Sensor steuert die Animation nun auch dann, wenn keine RPM-Sensoren konfiguriert sind.
 - **Min/Max Stufe:** Bereich deiner Lüfterstufen zur Skalierung der Animationsgeschwindigkeit.
 - **Bypass Entität:** Binärer Sensor oder Sensor, der anzeigt, ob der Bypass aktiv ist.
+- **Nachkommastellen (`value_decimals`):** Anzahl der Nachkommastellen für angezeigte numerische Werte wie Temperaturen (Standard: `2`). Auf `0` setzen für ganzzahlige Anzeige.
 - **Sprache:** Auswahl zwischen Deutsch und Englisch.
 - **Background Color Mode:** Auswahl zwischen "Automatisch (Theme)", "Fixiertes Dunkel" und "Fixiertes Hell".
 - **Farbmodus (`color_mode`):** `static` (Standard) oder `dynamic_temp`. Im Modus `dynamic_temp` werden die Grundfarben fließend von der aktuellen Lufttemperatur moduliert (Rötlicher bei Hitze, Bläulicher bei Kälte).

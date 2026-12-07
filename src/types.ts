@@ -19,6 +19,7 @@ export interface AirflowCardConfig {
     entity_efficiency?: string; // Wirkungsgrad
     efficiency_calculation_dynamic?: boolean; // Dynamische Berechnung
     entity_bypass?: string; // Sommerbypass (binary_sensor or sensor)
+    value_decimals?: number; // Nachkommastellen für angezeigte numerische Werte (Standard: 2)
 
     // Colors
     color_mode?: 'static' | 'dynamic_temp';

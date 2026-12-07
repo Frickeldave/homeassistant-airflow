@@ -939,7 +939,15 @@ let st = class extends D {
   }
   renderPortBox(i, t, e, s, o, n, r, c) {
     var u, p;
-    const a = s ? ((u = this.hass.states[s]) == null ? void 0 : u.state) ?? "N/A" : "-", l = s ? ((p = this.hass.states[s]) == null ? void 0 : p.attributes.unit_of_measurement) ?? "" : "", h = 90;
+    let a = s ? ((u = this.hass.states[s]) == null ? void 0 : u.state) ?? "N/A" : "-";
+    const l = s ? ((p = this.hass.states[s]) == null ? void 0 : p.attributes.unit_of_measurement) ?? "" : "", h = 90;
+    if (s && a !== "N/A") {
+      const vD = parseFloat(a);
+      if (!isNaN(vD)) {
+        const vP = Math.pow(10, this.config.value_decimals ?? 2);
+        a = String(Math.round(vD * vP) / vP);
+      }
+    }
     return g`
             <g transform="translate(${i}, ${t})">
                 <rect x="0" y="0" width="${h}" height="${55}" rx="10" fill="${n}" stroke="${r}" stroke-width="1" />
