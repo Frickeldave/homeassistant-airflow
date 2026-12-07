@@ -1,6 +1,6 @@
 {
   "name": "homeassistant-airflow-card",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ventilation flow visualization card for Home Assistant",
   "main": "src/index.ts",
   "scripts": {
