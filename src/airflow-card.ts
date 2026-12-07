@@ -69,16 +69,38 @@ export class AirflowCard extends LitElement {
         const cy = height / 2;
         // const boxSize = 100; // This variable is no longer used, but keeping it for now if it's not explicitly removed.
 
-        // Colors
-        const colorFresh = this.config.color_supply || '#4CAF50'; // Green - Supply/Zuluft
-        const colorStale = this.config.color_extract || '#FFB300'; // Amber - Extract/Abluft
-        const colorExhaust = this.config.color_exhaust || '#F44336'; // Red - Exhaust/Fortluft
-        const colorOutdoor = this.config.color_outdoor || '#2196F3'; // Blue - Outdoor/Außenluft
+        // Colors (Base)
+        let colorSupply = this.config.color_supply || '#4CAF50'; // Green - Supply/Zuluft
+        let colorExtract = this.config.color_extract || '#FFB300'; // Amber - Extract/Abluft
+        let colorExhaust = this.config.color_exhaust || '#F44336'; // Red - Exhaust/Fortluft
+        let colorOutdoor = this.config.color_outdoor || '#2196F3'; // Blue - Outdoor/Außenluft
+
+        // Dynamic Temperature Colors
+        if (this.config.color_mode === 'dynamic_temp') {
+            const tempSupply = parseFloat(this.hass.states[this.config.entity_temp_supply]?.state || '15');
+            const tempExtract = parseFloat(this.hass.states[this.config.entity_temp_extract]?.state || '15');
+            const tempExhaust = parseFloat(this.hass.states[this.config.entity_temp_exhaust]?.state || '15');
+            const tempOutdoor = parseFloat(this.hass.states[this.config.entity_temp_outdoor]?.state || '15');
+
+            const baseSupply = this.config.base_color_supply || '#4CAF50';
+            const baseExhaust = this.config.base_color_exhaust || '#FFB300';
+
+            colorSupply = this._modulateColorByTemp(baseSupply, tempSupply);
+            colorOutdoor = this._modulateColorByTemp(baseSupply, tempOutdoor);
+            
+            colorExtract = this._modulateColorByTemp(baseExhaust, tempExtract);
+            colorExhaust = this._modulateColorByTemp(baseExhaust, tempExhaust);
+        }
 
         // Bypass State
         const bypassEntity = this.config.entity_bypass;
         const bypassState = bypassEntity ? this.hass.states[bypassEntity]?.state : 'off';
         const isBypassOpen = bypassState === 'on' || bypassState === 'open' || bypassState === 'active';
+
+        // Bypass colors are simply the unexchanged outdoor/extract colors
+        // With dynamic temperature, they will already naturally reflect the bypass temp.
+        const blendedFresh = isBypassOpen && this.config.color_mode !== 'dynamic_temp' ? this._blendColors(colorOutdoor, colorSupply, 0.4) : colorSupply;
+        const blendedExhaust = isBypassOpen && this.config.color_mode !== 'dynamic_temp' ? this._blendColors(colorExtract, colorExhaust, 0.4) : colorExhaust;
 
         // Calculate dynamic speeds
         const levelEntity = this.config.entity_level;
@@ -148,11 +170,11 @@ export class AirflowCard extends LitElement {
 
             <linearGradient id="gradOutdoorSupply" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="${colorOutdoor}" />
-                <stop offset="100%" stop-color="${colorFresh}" />
+                <stop offset="100%" stop-color="${colorSupply}" />
             </linearGradient>
 
             <linearGradient id="gradExtractExhaust" x1="100%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="${colorStale}" />
+                <stop offset="0%" stop-color="${colorExtract}" />
                 <stop offset="100%" stop-color="${colorExhaust}" />
             </linearGradient>
          </defs>
@@ -166,6 +188,8 @@ export class AirflowCard extends LitElement {
          <!-- Background Ducts (Static) -->
          <!-- Path 1: Outdoor -> Supply -->
          <path d="M ${cx - 250} ${cy - 60} L ${cx - 60} ${cy - 60} L ${cx + 60} ${cy + 60} L ${cx + 250} ${cy + 60}" fill="none" stroke="${secondaryBg}" stroke-width="12" stroke-linecap="round"/>
+         <!-- Bypass Duct Background (if active) -->
+         ${isBypassOpen ? svg`<path d="M ${cx - 60} ${cy - 60} L ${cx - 40} ${cy - 40} L ${cx - 80} ${cy} L ${cx} ${cy + 80} L ${cx + 40} ${cy + 40} L ${cx + 60} ${cy + 60}" fill="none" stroke="${secondaryBg}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
          <!-- Path 2: Extract -> Exhaust -->
          <path d="M ${cx + 250} ${cy - 60} L ${cx + 60} ${cy - 60} L ${cx - 60} ${cy + 60} L ${cx - 250} ${cy + 60}" fill="none" stroke="${secondaryBg}" stroke-width="12" stroke-linecap="round"/>
 
@@ -173,38 +197,36 @@ export class AirflowCard extends LitElement {
          <!-- Path 1: Outdoor (Left Top) -> Supply (Right Bottom) -->
          <!-- Entry -->
          <path class="flow-line" d="M ${cx - 250} ${cy - 60} L ${cx - 60} ${cy - 60} L ${cx - 40} ${cy - 40}" fill="none" stroke="${colorOutdoor}" stroke-width="8" stroke-linecap="round" />
-         <!-- Crossing (Inside Heat Exchanger) - Thinner with Gradient. Diverts if Bypass is Active -->
-         <path class="flow-line-inner" d="${isBypassOpen ? `M ${cx - 40} ${cy - 40} L ${cx - 80} ${cy} L ${cx} ${cy + 80} L ${cx + 40} ${cy + 40}` : `M ${cx - 40} ${cy - 40} L ${cx + 40} ${cy + 40}`}" fill="none" stroke="${isBypassOpen ? colorOutdoor : 'url(#gradOutdoorSupply)'}" stroke-width="4" stroke-linecap="round" opacity="0.8" />
+         <!-- Crossing Stream 1 (Outdoor -> Supply) -->
+         ${this.renderParticleStream(cx - 40, cy - 40, cx + 40, cy + 40, colorOutdoor, blendedFresh, flowDuration, isBypassOpen, cx, cy)}
          <!-- Exit -->
-         <path class="flow-line" d="M ${cx + 40} ${cy + 40} L ${cx + 60} ${cy + 60} L ${cx + 250} ${cy + 60}" fill="none" stroke="${isBypassOpen ? colorOutdoor : colorFresh}" stroke-width="8" stroke-linecap="round" />
+         <path class="flow-line" d="M ${cx + 40} ${cy + 40} L ${cx + 60} ${cy + 60} L ${cx + 250} ${cy + 60}" fill="none" stroke="${blendedFresh}" stroke-width="8" stroke-linecap="round" />
 
          <!-- Path 2: Extract (Right Top) -> Exhaust (Left Bottom) -->
          <!-- Entry -->
-         <path class="flow-line" d="M ${cx + 250} ${cy - 60} L ${cx + 60} ${cy - 60} L ${cx + 40} ${cy - 40}" fill="none" stroke="${colorStale}" stroke-width="8" stroke-linecap="round" />
-         <!-- Crossing (Inside Heat Exchanger) - Thinner at 45 deg with Gradient -->
-         <path class="flow-line-inner" d="M ${cx + 40} ${cy - 40} L ${cx - 40} ${cy + 40}" fill="none" stroke="url(#gradExtractExhaust)" stroke-width="4" stroke-linecap="round" opacity="0.8" />
+         <path class="flow-line" d="M ${cx + 250} ${cy - 60} L ${cx + 60} ${cy - 60} L ${cx + 40} ${cy - 40}" fill="none" stroke="${colorExtract}" stroke-width="8" stroke-linecap="round" />
+         <!-- Crossing Stream 2 (Extract -> Exhaust) -->
+         ${this.renderParticleStream(cx + 40, cy - 40, cx - 40, cy + 40, colorExtract, blendedExhaust, flowDuration, false, cx, cy)}
          <!-- Exit -->
-         <path class="flow-line" d="M ${cx - 40} ${cy + 40} L ${cx - 60} ${cy + 60} L ${cx - 250} ${cy + 60}" fill="none" stroke="${colorExhaust}" stroke-width="8" stroke-linecap="round" />
+         <path class="flow-line" d="M ${cx - 40} ${cy + 40} L ${cx - 60} ${cy + 60} L ${cx - 250} ${cy + 60}" fill="none" stroke="${blendedExhaust}" stroke-width="8" stroke-linecap="round" />
 
          <!-- Port Boxes (Label + Temperature) -->
          <!-- Top Boxes: Positioned inside the frame, above duct lines -->
          ${this.renderPortBox(cx - 230, cy - 160, t.outdoor, this.config.entity_temp_outdoor, colorOutdoor, cardBg, divider, primaryText)}
          ${this.renderEfficiency(cx - 45, cy - 160, t.efficiency, cardBg, divider, secondaryText, primaryText)}
-         ${this.renderPortBox(cx + 140, cy - 160, t.extract, this.config.entity_temp_extract, colorStale, cardBg, divider, primaryText)}
+         ${this.renderPortBox(cx + 140, cy - 160, t.extract, this.config.entity_temp_extract, colorExtract, cardBg, divider, primaryText)}
          
          <!-- Bottom Boxes: Positioned inside the frame, below duct lines -->
-         ${this.renderPortBox(cx - 230, cy + 105, t.exhaust, this.config.entity_temp_exhaust, colorExhaust, cardBg, divider, primaryText)}
+         ${this.renderPortBox(cx - 230, cy + 105, t.exhaust, this.config.entity_temp_exhaust, blendedExhaust, cardBg, divider, primaryText)}
          ${this.renderPortBox(cx - 45, cy + 105, t.level, this.config.entity_level, isLight ? "#444" : primaryText, cardBg, divider, primaryText)}
-         ${this.renderPortBox(cx + 140, cy + 105, t.supply, this.config.entity_temp_supply, isBypassOpen ? colorOutdoor : colorFresh, cardBg, divider, primaryText)}
+         ${this.renderPortBox(cx + 140, cy + 105, t.supply, this.config.entity_temp_supply, blendedFresh, cardBg, divider, primaryText)}
 
          <!-- Fans -->
-         ${this.renderFan(cx + 150, cy + 60, this.config.entity_fan_supply, isBypassOpen ? colorOutdoor : colorFresh, fanDuration, cardBg)}
-         ${this.renderFan(cx - 150, cy + 60, this.config.entity_fan_extract, colorExhaust, fanDuration, cardBg)}
+         ${this.renderFan(cx + 150, cy + 60, this.config.entity_fan_supply, blendedFresh, fanDuration, cardBg)}
+         ${this.renderFan(cx - 150, cy + 60, this.config.entity_fan_extract, blendedExhaust, fanDuration, cardBg)}
          
          <!-- Bypass (If Active) -->
          ${this.renderBypass(cx, cy)}
-
-
 
        </svg>
      `;
@@ -225,16 +247,73 @@ export class AirflowCard extends LitElement {
         `;
     }
 
+    private _blendColors(color1: string, color2: string, percentage: number): string {
+        // Fallback robust hex parser
+        const parseColor = (col: string) => {
+            if (col.startsWith('#')) {
+                let hex = col.slice(1);
+                if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
+                if (hex.length === 6) {
+                    return {
+                        r: parseInt(hex.substring(0, 2), 16) || 0,
+                        g: parseInt(hex.substring(2, 4), 16) || 0,
+                        b: parseInt(hex.substring(4, 6), 16) || 0
+                    };
+                }
+            }
+            return null;
+        };
+
+        const c1 = parseColor(color1);
+        const c2 = parseColor(color2);
+
+        if (c1 && c2) {
+            const r = Math.round(c1.r + (c2.r - c1.r) * percentage);
+            const g = Math.round(c1.g + (c2.g - c1.g) * percentage);
+            const b = Math.round(c1.b + (c2.b - c1.b) * percentage);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+        
+        // Fallback for CSS variables and named colors
+        return `color-mix(in srgb, ${color2} ${percentage * 100}%, ${color1})`;
+    }
+
+    private _modulateColorByTemp(baseColor: string, temp: number): string {
+        const neutralTemp = this.config.temp_neutral ?? 10;
+        const maxHotTemp = this.config.temp_max ?? 32.5;
+        const minColdTemp = this.config.temp_min ?? -2.5;
+
+        // Colors to mix towards
+        const colorHot = this.config.color_hot || '#FF0000'; // Red
+        const colorCold = this.config.color_cold || '#00BFFF'; // Deep Sky Blue
+
+        let targetColor = baseColor;
+        let diff = 0;
+        let maxDiff = 1;
+
+        if (temp > neutralTemp) {
+            targetColor = colorHot;
+            diff = temp - neutralTemp;
+            maxDiff = maxHotTemp - neutralTemp;
+        } else if (temp < neutralTemp) {
+            targetColor = colorCold;
+            diff = neutralTemp - temp;
+            maxDiff = neutralTemp - minColdTemp;
+        }
+
+        // Calculate mixing ratio (0 = pure baseColor, 1 = pure targetColor)
+        // Clamp between 0 and 1
+        let ratio = diff / maxDiff;
+        ratio = Math.max(0, Math.min(1, ratio));
+
+        // Use _blendColors where percentage is the amount of color2 (baseColor)
+        // We want (1 - ratio) of baseColor and (ratio) of targetColor
+        return this._blendColors(targetColor, baseColor, 1 - ratio);
+    }
+
     private renderBypass(cx: number, cy: number): SVGTemplateResult {
-        const bypassEntity = this.config.entity_bypass;
-        if (!bypassEntity) return svg``;
-
-        const stateObj = this.hass.states[bypassEntity];
-        const state = stateObj?.state;
-        const isOpen = state === 'on' || state === 'open' || state === 'active';
-
-        if (!isOpen) return svg``;
-
+        // The bypass visual elements are integrated into renderDrawing directly to manage z-index
+        // This function is kept for structural backward compatibility if needed, but returns empty.
         return svg``;
     }
 
@@ -268,6 +347,90 @@ export class AirflowCard extends LitElement {
                 <text x="${width / 2}" y="42" font-size="14" text-anchor="middle" fill="${textColor}">${efficiency}%</text>
             </g>
         `;
+    }
+
+    private renderParticleStream(
+        startX: number, startY: number,
+        endX: number, endY: number,
+        colorStart: string, colorEnd: string,
+        durationStr: string,
+        isBypass: boolean, cx: number, cy: number
+    ): any {
+        if (durationStr === "0") return html``;
+        const durSeconds = parseFloat(durationStr);
+        if (isNaN(durSeconds) || durSeconds <= 0) return html``;
+
+        const particles: any[] = [];
+        const numPaths = 7;
+        
+        const dx = endX - startX;
+        const dy = endY - startY;
+        const length = Math.sqrt(dx*dx + dy*dy);
+        const nx = -dy / length;
+        const ny = dx / length;
+
+        for (let p = 0; p < numPaths; p++) {
+            const offset = (p - (numPaths - 1) / 2) * 4.5; 
+            
+            let pathData = "";
+            let animDur = durSeconds;
+            let currentParticlesPerPath = 4;
+            
+            if (isBypass) {
+                const spread = 2.0; // Narrower spread for bypass
+                const D = (p - (numPaths - 1) / 2) * spread;
+                const M = 1.4142; // sqrt(2) for corner offsets to keep segments parallel
+                
+                // Entrance and exit points are staggered along the incoming/outgoing pipes
+                // to provide perpendicular width to the 90 degree turn
+                const p1x = cx - 40 - 0.7071 * D; 
+                const p1y = cy - 40 - 0.7071 * D;
+                
+                // Left corner. Outward is negative X (-1, 0)
+                const p2x = cx - 80 - D * M; 
+                const p2y = cy; 
+                
+                // Bottom corner. Outward is positive Y (0, 1)
+                const p3x = cx; 
+                const p3y = cy + 80 + D * M;
+                
+                // Exit point
+                const p4x = cx + 40 + 0.7071 * D; 
+                const p4y = cy + 40 + 0.7071 * D;
+                pathData = `M ${p1x} ${p1y} L ${p2x} ${p2y} L ${p3x} ${p3y} L ${p4x} ${p4y}`;
+                // Bypass is twice the length of the straight path, so duration and particles double
+                animDur = durSeconds * 2.0;
+                currentParticlesPerPath = 8;
+            } else {
+                pathData = `M ${startX + nx * offset} ${startY + ny * offset} L ${endX + nx * offset} ${endY + ny * offset}`;
+            }
+
+            const interval = animDur / currentParticlesPerPath;
+            const staggerOffset = Math.abs(p - (numPaths - 1) / 2) * (interval / numPaths) + (p % 2) * 0.1;
+
+            for (let i = 0; i < currentParticlesPerPath; i++) {
+                const delay = -(interval * i + staggerOffset).toFixed(2);
+                particles.push(svg`
+                    <circle cx="0" cy="0" r="2.5" fill="${colorStart}" opacity="0.8">
+                        <animateMotion 
+                            path="${pathData}" 
+                            calcMode="paced"
+                            dur="${animDur.toFixed(2)}s" 
+                            begin="${delay}s" 
+                            repeatCount="indefinite" />
+                        ${colorStart !== colorEnd ? svg`
+                        <animate 
+                            attributeName="fill" 
+                            values="${colorStart};${colorEnd}" 
+                            dur="${animDur.toFixed(2)}s" 
+                            begin="${delay}s" 
+                            repeatCount="indefinite" />
+                        ` : ''}
+                    </circle>
+                `);
+            }
+        }
+        return particles;
     }
 
     private _getNumericState(entityId: string | undefined): number | undefined {
